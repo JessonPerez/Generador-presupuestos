@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+:root{--bg:#eef2f4;--surf:#fff;--ink:#17262e;--mut:#5b6b74;--line:#d5dde1;--bud:#c98a1b;--act:#1d6f5c;--bad:#b3402e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "Public Sans",system-ui,sans-serif}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:22px;margin:0 0 2px}h2{font-size:16px;margin:0 0 12px}
+.top{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:space-between;margin-bottom:16px}
+.sub{color:var(--mut);margin:0}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:8px;padding:16px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px}
+.kpi b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
+.kpi span,.kpi small{color:var(--mut);font-size:13px}.kpi small{display:block}
+.bar{height:6px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--act)}
+form,.tb{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}
+.tb{display:flex;flex-wrap:wrap;align-items:flex-end;gap:10px}
+label{display:flex;flex-direction:column;font-size:12px;color:var(--mut);gap:4px}
+input,select,button{font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:38px}
+input:focus,select:focus,button:focus-visible{outline:2px solid var(--act);outline-offset:1px}
+button{cursor:pointer;background:var(--surf)}button.p{background:var(--act);border-color:var(--act);color:#fff;font-weight:500}
+button:disabled{opacity:.6;cursor:wait}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px;margin:16px 0}
+.cv{position:relative;height:280px}.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;min-width:760px}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{font-size:12px;color:var(--mut);font-weight:500}.n{text-align:right}
+td input{width:120px;text-align:right;padding:4px 8px;min-height:32px}
+.pos{color:var(--act)}.neg{color:var(--bad)}
+.x{border:0;background:none;color:var(--mut);padding:4px 8px;min-height:0}.x.arm{color:var(--bad);font-weight:700}
+.empty{color:var(--mut);padding:20px 0;text-align:center}
+#st{font-size:13px;color:var(--mut);min-height:20px}#st.err{color:var(--bad)}
+.lg{position:fixed;inset:0;background:rgba(23,38,46,.7);display:flex;align-items:center;justify-content:center;padding:16px;z-index:10}
+.lg[hidden]{display:none}.lg form{display:flex;flex-direction:column;gap:12px;width:100%;max-width:340px;background:var(--surf);padding:20px;border-radius:8px}
+</style>
+</head>
+<body>
+<div class="lg" id="lg" hidden>
+  <form id="lf">
+    <h2 style="margin:0">Acceso al presupuesto</h2>
+    <label>Su nombre<input id="lu" required maxlength="60" autocomplete="name"></label>
+    <label>Clave del equipo<input id="lk" type="password" required autocomplete="current-password"></label>
+    <button class="p" type="submit">Entrar</button>
+  </form>
+</div>
+<div class="wrap">
+  <div class="top">
+    <div><h1>Presupuesto: presupuestado vs. real</h1><p class="sub" id="st">Cargando…</p></div>
+    <div class="tb">
+      <label>Año<select id="anio"></select></label>
+      <label>Moneda<input id="cur" value="Q" maxlength="4" style="width:80px"></label>
+      <button id="ref">Actualizar</button>
+    </div>
+  </div>
+
+  <div class="kpis" id="kpis"></div>
+
+  <div class="box">
+    <h2>Agregar partida</h2>
+    <form id="f">
+      <label>Mes<select id="mes"></select></label>
+      <label>Tipo<select id="tipo"><option>Gasto</option><option>Ingreso</option></select></label>
+      <label>Categoría<input id="cat" list="cats" required maxlength="80" placeholder="Ej. Planilla"></label>
+      <datalist id="cats"></datalist>
+      <label>Presupuestado<input id="bud" type="number" step="0.01" min="0" required></label>
+      <label>Real<input id="act" type="number" step="0.01" min="0" value="0"></label>
+      <button class="p" id="add" type="submit">Agregar</button>
+    </form>
+  </div>
+
+  <div class="grid">
+    <div class="box"><h2>Presupuestado vs. real por categoría</h2><div class="cv"><canvas id="c1"></canvas></div></div>
+    <div class="box"><h2>Gastos por mes</h2><div class="cv"><canvas id="c2"></canvas></div></div>
+    <div class="box"><h2>Distribución del gasto real</h2><div class="cv"><canvas id="c3"></canvas></div></div>
+  </div>
+
+  <div class="box">
+    <h2>Partidas</h2>
+    <div class="scroll"><table>
+      <thead><tr><th>Mes</th><th>Tipo</th><th>Categoría</th><th class="n">Presupuestado</th><th class="n">Real</th><th class="n">Variación</th><th>Registró</th><th></th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>
+  </div>
+</div>
+
+<script>
+const MESES=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","Dic"];
+const $=id=>document.getElementById(id);
+let data=[],charts=[];
+// URL de implementación del script de Google (termina en /exec)
+const API_URL="PEGUE_AQUI_LA_URL_DE_APPS_SCRIPT";
+function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}}
+function showLogin(){$("lu").value=ls("pu");$("lk").value="";$("lg").hidden=false;$("lu").focus()}
+async function api(action,p={}){
+  const r=await fetch(API_URL,{method:"POST",headers:{"Content-Type":"text/plain;charset=utf-8"},body:JSON.stringify({action,key:ls("pk"),usuario:ls("pu"),...p})});
+  const j=await r.json();
+  if(!j.ok){if(j.code==="auth")showLogin();throw new Error(j.error)}
+  return j.data;
+}
+$("lf").addEventListener("submit",e=>{e.preventDefault();ls("pu",$("lu").value.trim());ls("pk",$("lk").value);$("lg").hidden=true;load()});
+const hoy=new Date();
+for(let y=hoy.getFullYear()-3;y<=hoy.getFullYear()+1;y++)$("anio").add(new Option(y,y));
+$("anio").value=hoy.getFullYear();
+MESES.forEach((m,i)=>$("mes").add(new Option(m,i)));$("mes").value=hoy.getMonth();
+
+const fmt=n=>($("cur").value||"")+" "+n.toLocaleString("es",{minimumFractionDigits:2,maximumFractionDigits:2});
+const sum=(a,k)=>a.reduce((s,x)=>s+x[k],0);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function msg(t,err){$("st").textContent=t;$("st").className=err?"err":""}
+const fail=e=>{msg((e&&e.message)||"No se pudo completar la operación.",true);$("add").disabled=false};
+
+function load(silent){
+  if(!ls("pk")){showLogin();return}
+  if(!silent)msg("Cargando…");
+  api("list",{anio:+$("anio").value}).then(r=>{data=r;render();msg("Actualizado "+new Date().toLocaleTimeString("es"))}).catch(fail);
+}
+
+function summary(){
+  const ing=data.filter(d=>d.tipo==="Ingreso"),gas=data.filter(d=>d.tipo==="Gasto");
+  const ib=sum(ing,"bud"),ia=sum(ing,"act"),gb=sum(gas,"bud"),ga=sum(gas,"act"),res=ia-ga;
+  $("kpis").innerHTML=
+   `<div class="box kpi"><span>Ingresos reales</span><b>${fmt(ia)}</b><small>Presupuestado ${fmt(ib)}</small></div>`+
+   `<div class="box kpi"><span>Gastos reales</span><b>${fmt(ga)}</b><small>Presupuestado ${fmt(gb)}</small></div>`+
+   `<div class="box kpi"><span>Ejecución del gasto</span><b>${gb?(ga/gb*100).toFixed(1):"0.0"}%</b><div class="bar"><i style="width:${gb?Math.min(100,ga/gb*100):0}%"></i></div></div>`+
+   `<div class="box kpi"><span>Resultado real</span><b class="${res>=0?"pos":"neg"}">${fmt(res)}</b><small>Ingresos menos gastos</small></div>`;
+  charts.forEach(c=>c.destroy());charts=[];
+  const gast=gas,cats=[...new Set(gast.map(d=>d.cat))];
+  const by=k=>cats.map(c=>sum(gast.filter(d=>d.cat===c),k));
+  const mon=k=>MESES.map((_,i)=>sum(gast.filter(d=>+d.mes===i),k));
+  Chart.defaults.font.family='"Public Sans",system-ui,sans-serif';
+  const opt={responsive:true,maintainAspectRatio:false,scales:{y:{ticks:{callback:v=>v.toLocaleString("es")}}},plugins:{tooltip:{callbacks:{label:c=>" "+c.dataset.label+": "+fmt(c.parsed.y)}}}};
+  const B="#c98a1b",A="#1d6f5c";
+  charts.push(new Chart($("c1"),{type:"bar",data:{labels:cats,datasets:[{label:"Presupuestado",data:by("bud"),backgroundColor:B},{label:"Real",data:by("act"),backgroundColor:A}]},options:opt}));
+  charts.push(new Chart($("c2"),{type:"line",data:{labels:MESES,datasets:[{label:"Presupuestado",data:mon("bud"),borderColor:B,backgroundColor:B,tension:.25},{label:"Real",data:mon("act"),borderColor:A,backgroundColor:A,tension:.25}]},options:opt}));
+  const pal=["#1d6f5c","#c98a1b","#3d6fa5","#b3402e","#7a5ea8","#4f8f3a","#9a6a4a","#5b6b74"];
+  charts.push(new Chart($("c3"),{type:"doughnut",data:{labels:cats,datasets:[{data:by("act"),backgroundColor:cats.map((_,i)=>pal[i%pal.length])}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"right"},tooltip:{callbacks:{label:c=>" "+c.label+": "+fmt(c.parsed)}}}}}));
+}
+
+function render(){
+  $("cats").innerHTML=[...new Set(data.map(d=>d.cat))].map(c=>`<option value="${esc(c)}">`).join("");
+  const s=[...data].sort((a,b)=>a.mes-b.mes);
+  $("rows").innerHTML=s.length?s.map(d=>{
+    const v=d.tipo==="Gasto"?d.bud-d.act:d.act-d.bud;
+    return `<tr data-id="${d.id}"><td>${MESES[d.mes]}</td><td>${d.tipo}</td><td>${esc(d.cat)}</td>
+    <td class="n"><input type="number" step="0.01" min="0" data-f="bud" value="${d.bud}" aria-label="Presupuestado"></td>
+    <td class="n"><input type="number" step="0.01" min="0" data-f="act" value="${d.act}" aria-label="Real"></td>
+    <td class="n ${v>=0?"pos":"neg"}">${fmt(v)}</td><td>${esc(d.user||"")}</td>
+    <td><button class="x" data-del aria-label="Eliminar">✕</button></td></tr>`}).join("")
+    :`<tr><td colspan="8" class="empty">No hay partidas en este año. Agregue la primera arriba.</td></tr>`;
+  summary();
+}
+
+$("f").addEventListener("submit",e=>{
+  e.preventDefault();$("add").disabled=true;msg("Guardando…");
+  const p={anio:+$("anio").value,mes:+$("mes").value,tipo:$("tipo").value,cat:$("cat").value,bud:$("bud").value,act:$("act").value};
+  api("add",p).then(()=>{$("cat").value="";$("bud").value="";$("act").value="0";$("add").disabled=false;load()}).catch(fail);
+});
+
+$("rows").addEventListener("change",e=>{
+  const tr=e.target.closest("tr[data-id]");if(!tr||!e.target.dataset.f)return;
+  const d=data.find(x=>x.id===tr.dataset.id);
+  d[e.target.dataset.f]=+e.target.value||0;
+  msg("Guardando…");
+  api("update",{id:d.id,bud:d.bud,act:d.act}).then(()=>{msg("Guardado");render()}).catch(fail);
+});
+
+$("rows").addEventListener("click",e=>{
+  const b=e.target.closest("[data-del]");if(!b)return;
+  if(!b.classList.contains("arm")){b.classList.add("arm");b.textContent="¿Eliminar?";setTimeout(()=>{b.classList.remove("arm");b.textContent="✕"},3000);return}
+  msg("Eliminando…");
+  api("delete",{id:b.closest("tr").dataset.id}).then(()=>load()).catch(fail);
+});
+
+$("anio").onchange=()=>load();
+$("ref").onclick=()=>load();
+$("cur").oninput=render;
+// Refresco automático cada 60 s si nadie está escribiendo
+setInterval(()=>{if(!/INPUT|SELECT/.test(document.activeElement.tagName))load(true)},60000);
+load();
+</script>
+</body>
+</html>
