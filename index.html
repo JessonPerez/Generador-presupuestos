@@ -93,7 +93,7 @@ const MESES=["Ene","Feb","Mar","Abr","May","Jun","Jul","Ago","Sep","Oct","Nov","
 const $=id=>document.getElementById(id);
 let data=[],charts=[];
 // URL de implementación del script de Google (termina en /exec)
-const API_URL="https://script.google.com/macros/s/AKfycbz_QlDUWMAPFq5fn-RJjP_--hrA0o4oNBxoXdtGEnGYQoczPRYHL3ErPf7NLtKhnvbr/exec";
+const API_URL="https://script.google.com/macros/s/AKfycbzrFw3DXnDDKO65UYYq0hGAx0ahRGB31fHTTcOnS-DB5vyl_cZEV4RJMbo9w3V0Muo/exec";
 function ls(k,v){try{if(v===undefined)return localStorage.getItem(k)||"";localStorage.setItem(k,v)}catch(e){return ""}}
 function showLogin(){$("lu").value=ls("pu");$("lk").value="";$("lg").hidden=false;$("lu").focus()}
 async function api(action,p={}){
